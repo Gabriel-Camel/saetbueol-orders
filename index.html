@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>샛별수산 주문관리</title>
-<meta name="claude:search" content="수산물 가게용 주문·배송 관리 앱. 어종과 마리수, 원물·필렛·회 작업, 방문·퀵·택배 수령 방법을 입력해 주문을 접수하고, 작업완료·출고·배송완료 단계를 눌러 진행 상황을 관리한다. 주문 전표처럼 생긴 카드에 완료 도장이 찍히며, 오늘 작업할 어종 합계, 확인 문자 복사, kg당 시세 자동 계산과 공임·진공비 직접 입력, 택배 마감 알림, 장부용 내역 복사, 주문 경로·어종별 주간·월간 통계가 있다.">
+<meta name="claude:search" content="수산물 가게용 주문·배송 관리 앱. 어종과 마리수, 원물·필렛·회 작업, 방문·퀵·택배 수령 방법을 입력해 주문을 접수하고, 작업완료·출고·배송완료 단계를 눌러 진행 상황을 관리한다. 주문 전표처럼 생긴 카드에 완료 도장이 찍히며, 거래장부 명세서나 손님 메시지를 붙여넣으면 주문서가 자동으로 채워지고, 오늘 작업할 어종 합계, 확인 문자 복사, kg당 시세 자동 계산과 공임·진공비 직접 입력, 택배 마감 알림, 장부용 내역 복사, 주문 경로·어종별 주간·월간 통계가 있다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="icon" type="image/png" href="fav.png">
 <link rel="apple-touch-icon" href="apple.png">
@@ -31,6 +31,7 @@ button{cursor:pointer;border:0;background:none}
 .btn{min-height:44px;padding:0 16px;border-radius:10px;font-weight:700;background:var(--seaS);color:var(--sea);white-space:nowrap}
 .btn.pri{background:var(--sea);color:#fff}.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--ink)}.btn.danger{background:transparent;color:var(--red);border:1px solid var(--red)}
 .hide{display:none!important}
+a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -208,11 +209,11 @@ textarea.in{padding:10px 12px;min-height:84px;resize:vertical}
   <div class="panel">
     <div class="ph"><h2 id="fT">새 주문</h2><button class="btn ghost" id="closeF">닫기</button></div>
     <form class="fb" id="form" autocomplete="off">
-      <div class="paste hide" id="pasteBox">
-        <span class="lab">손님 메시지로 자동 입력</span>
-        <p>인스타 DM·카톡·문자 내용을 그대로 붙여넣으면 아래 칸을 채워줘요. 저장 전에 꼭 확인하세요.</p>
-        <textarea class="in" id="pasteT" placeholder="예: 내일 오후에 광어 1마리 회로, 참돔 1마리 필렛으로 퀵 부탁드려요. 마포구 상암동 …"></textarea>
-        <button type="button" class="btn pri" id="pasteGo">자동 입력</button>
+      <div class="paste" id="pasteBox">
+        <span class="lab">붙여넣어서 자동 입력</span>
+        <p>거래장부 명세서를 복사한 내용이나 손님 DM·카톡·문자를 붙여넣으면 아래 칸을 채워줘요. 저장 전에 꼭 확인하세요.</p>
+        <textarea class="in" id="pasteT" placeholder="예: 내일 오후에 광어 1마리 회로, 참돔 2키로 필렛 진공으로 퀵 부탁드려요. 010-1234-5678 마포구 상암동 …"></textarea>
+        <div class="row"><button type="button" class="btn" id="pasteClip" style="flex:1">복사한 내용 붙여넣기</button><button type="button" class="btn pri" id="pasteGo" style="flex:1">자동 입력</button></div>
       </div>
       <div class="f"><span class="lab">주문 경로</span><div class="opt" id="chOpt"></div></div>
       <div class="two">
@@ -266,7 +267,8 @@ textarea.in{padding:10px 12px;min-height:84px;resize:vertical}
   <div class="panel">
     <div class="ph"><h2 id="cT">문자 복사</h2><button class="btn ghost" id="closeC">닫기</button></div>
     <div class="fb"><textarea class="in" id="copyT" style="min-height:260px"></textarea>
-      <button class="btn pri" id="copyGo">복사하기</button>
+      <div class="hide" id="smsBox" style="display:grid;gap:6px"><a class="btn pri" id="smsA" href="#">문자 앱으로 보내기</a><span class="sample-note" id="smsN" style="margin:0"></span></div>
+      <button class="btn" id="copyGo">복사하기</button>
       <button class="btn hide" id="markB">장부에 옮겼어요 (반영 완료 표시)</button></div>
   </div>
 </div>
@@ -338,7 +340,7 @@ const slow=setTimeout(()=>{if(!ready)$('sync').textContent='연결 지연 중…
   },e=>{$('sync').textContent='연결 오류';});
   db.doc('settings/main').onSnapshot(s=>{if(s.exists){settings={...settings,...s.data()};render()}},()=>{});
 })();
-(async()=>{await 0;try{const s=await claude.use('sample');if(s){window.__sample=s;$('pasteBox').classList.remove('hide')}}catch(e){}})();
+(async()=>{await 0;try{const s=await claude.use('sample');if(s)window.__sample=s;}catch(e){}})();
 
 /* ---------- list ---------- */
 function visible(){
@@ -364,10 +366,10 @@ function render(){
     .map(([k,t,n])=>`<button class="chip" data-f="${k}" aria-pressed="${filt===k}">${t}<b>${n}</b></button>`).join('');
   const live=base.filter(o=>o.status!=='cancel');
   $('stats').innerHTML=`<div class="stat"><span>주문</span><b>${live.length}건</b></div><div class="stat"><span>미입금</span><b>${live.filter(o=>!o.paid).length}건</b></div><div class="stat"><span>합계</span><b>${won(live.reduce((a,o)=>a+tot(o),0))}</b></div>`;
-  const todo={};base.filter(o=>o.status==='new').forEach(o=>o.items.forEach(i=>{if(!i.fish)return;const k=i.fish+'|'+i.work+(i.vac?' · 진공'+(i.vnote?'('+i.vnote+')':''):'');todo[k]=(todo[k]||0)+(Number(i.qty)||0)}));
+  const todo={};base.filter(o=>o.status==='new').forEach(o=>o.items.forEach(i=>{if(!i.fish)return;const k=i.fish+'|'+i.work+(i.vac?' · 진공'+(i.vnote?'('+i.vnote+')':''):'');const T=todo[k]=todo[k]||{q:0,kg:0};T.q+=Number(i.qty)||0;T.kg+=kgv(i.kg)}));
   const tk=Object.keys(todo).sort();
   $('prep').classList.toggle('hide',!tk.length);
-  $('prep').innerHTML=`<h2>작업할 것 (접수 상태 합계)</h2><ul>${tk.map(k=>{const [f,w]=k.split('|');return `<li>${esc(f)}<b>${todo[k]}</b>마리<i>${esc(w)}</i></li>`}).join('')}</ul>`;
+  $('prep').innerHTML=`<h2>작업할 것 (접수 상태 합계)</h2><ul>${tk.map(k=>{const [f,w]=k.split('|');const T=todo[k];return `<li>${esc(f)}${T.q?`<b>${T.q}</b>마리`:''}${T.kg?`<b>${Math.round(T.kg*100)/100}</b>kg`:''}<i>${esc(w)}</i></li>`}).join('')}</ul>`;
   const un=orders.filter(o=>o.status==='done'&&!o.booked&&(mode==='open'||o.date===day));
   $('ledger').classList.toggle('hide',!un.length);$('ledN').textContent=un.length+'건';
   const L=visible();
@@ -382,7 +384,7 @@ function card(o){
    <span class="when">${mode==='open'?esc(dLabel(o.date))+' ':''}${esc(o.time||'')}</span></div>
   <div class="steps">${S.map((s,i)=>`<i class="${o.status!=='cancel'&&i<=idx?'on':''}"></i>`).join('')}</div>
   <div class="who">${esc(o.name||'이름 없음')}${o.phone?`<a href="tel:${esc(o.phone.replace(/[^\d+]/g,''))}">${esc(o.phone)}</a>`:''}</div>
-  <ul class="items">${o.items.map(i=>`<li><span>${esc(i.fish)}</span><span class="q">${esc(i.qty)}마리${kgv(i.kg)?' · '+kgv(i.kg)+'kg':''}</span><span class="w">${esc(i.work)}</span>${i.vac?`<span class="vac">진공${i.vnote?' '+esc(i.vnote):''}</span>`:''}${num(i.price)?`<span class="p">${won(i.price)}</span>`:''}</li>`).join('')}</ul>
+  <ul class="items">${o.items.map(i=>`<li><span>${esc(i.fish)}</span><span class="q">${esc(qk(i))}</span><span class="w">${esc(i.work)}</span>${i.vac?`<span class="vac">진공${i.vnote?' '+esc(i.vnote):''}</span>`:''}${num(i.price)?`<span class="p">${won(i.price)}</span>`:''}</li>`).join('')}</ul>
   ${o.method!=='방문'&&o.addr?`<div class="addr">${esc(o.addr)}</div>`:''}
   ${o.memo?`<div class="memo">${esc(o.memo)}</div>`:''}
   ${ship&&(o.status==='ready'||o.status==='out'||o.tracking)?`<div class="trk"><input data-trk="${esc(o.id)}" value="${esc(o.tracking||'')}" placeholder="송장번호 입력"></div>`:''}
@@ -411,6 +413,7 @@ let cur=null,fItems=[],fCh='',fM='방문',fPaid=false;
 const opt=(el,arr,val)=>{el.innerHTML=arr.map(v=>`<button type="button" data-v="${esc(v)}" aria-pressed="${v===val}">${esc(v)}</button>`).join('')};
 const fmtN=v=>num(v)?num(v).toLocaleString('ko-KR'):'';
 const kgv=v=>{const x=parseFloat(String(v??'').replace(/[^\d.]/g,''));return x>0?x:0};
+const qk=(i,sep=' · ')=>[num(i.qty)?num(i.qty)+'마리':'',kgv(i.kg)?kgv(i.kg)+'kg':''].filter(Boolean).join(sep);
 function drawItems(){
   $('items').innerHTML=fItems.map((it,i)=>`<div class="it" data-i="${i}">
    <div class="r1"><input class="in" list="fishes" data-k="fish" value="${esc(it.fish)}" placeholder="어종"><div class="mv"><button type="button" data-mv="-1" aria-label="위로">▲</button><button type="button" data-mv="1" aria-label="아래로">▼</button><button type="button" data-rm aria-label="삭제">✕</button></div></div>
@@ -491,7 +494,7 @@ $('newB').onclick=()=>openForm();
 $('closeF').onclick=()=>$('sheet').classList.add('hide');
 $('saveB').onclick=async()=>{
   if(!ready){toast('아직 불러오는 중이에요');return}
-  const items=fItems.filter(i=>i.fish.trim()).map(i=>({fish:i.fish.trim(),qty:Number(i.qty)||1,kg:kgv(i.kg)||'',unit:num(i.unit),work:i.work,labor:labOf(i),vac:!!i.vac,vamt:vacOf(i),vnote:i.vac?String(i.vnote||'').trim():'',price:num(i.price)}));
+  const items=fItems.filter(i=>i.fish.trim()).map(i=>({fish:i.fish.trim(),qty:Number(i.qty)||0,kg:kgv(i.kg)||'',unit:num(i.unit),work:i.work,labor:labOf(i),vac:!!i.vac,vamt:vacOf(i),vnote:i.vac?String(i.vnote||'').trim():'',price:num(i.price)}));
   if(!items.length){toast('어종을 하나 이상 입력하세요');return}
   if(!$('fName').value.trim()&&!$('fPhone').value.trim()){toast('고객명이나 연락처를 입력하세요');return}
   const o={...(cur||{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now(),status:'new',log:[{s:'new',t:Date.now()}]}),
@@ -507,44 +510,173 @@ $('delB').onclick=async()=>{
   await delOrder(cur.id);$('sheet').classList.add('hide');toast('삭제했어요');
 };
 
-/* ---------- paste → AI ---------- */
-$('pasteGo').onclick=async()=>{
-  const t=$('pasteT').value.trim(),s=window.__sample;if(!t||!s)return;
-  const b=$('pasteGo');b.disabled=true;b.textContent='읽는 중…';
+/* ---------- paste → 자동 입력 ---------- */
+const KN={'한':1,'하나':1,'두':2,'둘':2,'세':3,'셋':3,'네':4,'넷':4,'다섯':5,'여섯':6,'일곱':7,'여덟':8,'아홉':9,'열':10};
+const reEsc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const DATE_RE=/(\d{1,2})\s*월\s*(\d{1,2})\s*일|(?<![\d.])(\d{1,2})\/(\d{1,2})(?![\d/])/;
+const DATE_ONLY=/^\s*(?:\d{4}[.\-\s]*)?(?:\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}[\/.]\d{1,2})\.?\s*(?:\([월화수목금토일]\))?\s*$/;
+const SKIP=/사업자|업태|종목|거래명세|합계|잔액|즉시결제|이전\s*잔액|외상\s*\(|노들로|2254-7425|^\s*날짜\s+품목|^\s*품목\s+수량/;
+const toDate=(m,d)=>{const n=new Date(),dt=new Date(n.getFullYear(),m-1,d);if(dt-n<-180*864e5)dt.setFullYear(dt.getFullYear()+1);return ymd(dt)};
+function findDate(t){
+  const add=k=>{const d=new Date();d.setDate(d.getDate()+k);return ymd(d)};
+  if(/모레/.test(t))return add(2);if(/내일/.test(t))return add(1);if(/오늘/.test(t))return today();
+  const m=t.match(DATE_RE);return m?toDate(+(m[1]||m[3]),+(m[2]||m[4])):'';
+}
+const findTime=t=>{const m=t.match(/(오전|오후|아침|저녁|낮|밤)\s*\d{1,2}\s*시(\s*\d{1,2}\s*분|\s*반)?|(?<![\d:])\d{1,2}:\d{2}(?![\d:])/);return m?m[0].replace(/\s+/g,' '):''};
+const findMethod=t=>/퀵/.test(t)?'퀵':/당일\s*(택배|배송)/.test(t)?'당일택배':/택배/.test(t)?'일반택배':/방문|픽업|찾으러|가지러|직접\s*(수령|가|갈)/.test(t)?'방문':'';
+const findWork=t=>/회|사시미|썰어|슬라이스/.test(t)?'회':/필렛|오로시|포\s*(떠|를|로)|손질|[35]장\s*뜨/.test(t)?'필렛':'원물';
+const moneyAll=t=>[...t.matchAll(/(\d[\d,]*)\s*원/g)].map(m=>num(m[1])).filter(Boolean);
+const kgIn=t=>{const m=t.match(/(\d+(?:\.\d+)?)\s*(kg|㎏|키로|킬로)/i);return m?parseFloat(m[1]):0};
+const qtyIn=t=>{let m=t.match(/(\d+)\s*(마리|미(?![가-힣]))/);if(m)return +m[1];m=t.match(/(한|하나|두|둘|세|셋|네|넷|다섯|여섯|일곱|여덟|아홉|열)\s*마리/);return m?KN[m[1]]:0};
+function findAddr(lines){
+  for(const l of lines){const m=l.match(/(?:주소|배송지)\s*[:：]?\s*(.+)/);if(m)return m[1].trim()}
+  const R=/(서울|경기|인천|부산|대구|광주|대전|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주)|[가-힣]+(시|군)\s+[가-힣]+(구|읍|면)|[가-힣]+구\s+[가-힣0-9]+(동|로|길)/;
+  for(const l of lines){if(SKIP.test(l))continue;if(R.test(l))return l.replace(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/,'').replace(/^[\s,·:]+|[\s,·]+$/g,'')}
+  return '';
+}
+/* 거래장부 명세서: 한 줄에 한 거래, 또는 칸마다 줄바꿈된 표 */
+function ledgerRows(lines){
+  const dateOnly=lines.filter(l=>DATE_ONLY.test(l)).length;
+  if(dateOnly<1)return lines;
+  const rows=[];let cur=null;
+  for(const l of lines){
+    if(DATE_ONLY.test(l)){if(cur)rows.push(cur.join('\t'));cur=[l];continue}
+    if(cur&&!SKIP.test(l)&&!/^\s*(거래처|기간)/.test(l)){cur.push(l);continue}
+    if(cur){rows.push(cur.join('\t'));cur=null}
+    rows.push(l);
+  }
+  if(cur)rows.push(cur.join('\t'));
+  return rows;
+}
+function parseLedger(text,lines){
+  const out={items:[],ship:0,paid:null};
+  const cm=text.match(/거래처\s*[:：]?\s*([^\t\n]+?)(?=\s{2,}|\t|\s*기간|\n|$)/);if(cm)out.name=cm[1].trim();
+  let pays=[];
+  for(const row of ledgerRows(lines)){
+    if(SKIP.test(row)||/^\s*(거래처|기간)/.test(row))continue;
+    const money=moneyAll(row);if(!money.length)continue;
+    const kg=kgIn(row),q=qtyIn(row);
+    const d=row.match(DATE_RE);if(d&&!out.date)out.date=toDate(+(d[1]||d[3]),+(d[2]||d[4]));
+    const pm=row.match(/외상|현금|카드|계좌|입금/);if(pm)pays.push(pm[0]);
+    let name=row.replace(/(?:\d{4}[.\-\s]*)?\d{1,2}\s*월\s*\d{1,2}\s*일\s*(\([월화수목금토일]\))?/,'').replace(/(?<![\d.])\d{1,2}\/\d{1,2}(?![\d/])\s*(\([월화수목금토일]\))?/,'')
+      .replace(/\d[\d,]*\s*원/g,'').replace(/\d+(\.\d+)?\s*(kg|㎏|키로|킬로)/ig,'').replace(/\d+\s*(마리|미(?![가-힣]))/g,'')
+      .replace(/(외상|현금|카드|계좌이체|계좌|입금)/g,'').replace(/[\t|]+/g,' ').replace(/(^|\s)[-–·]+(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();
+    if(/운임|배송비|택배비|퀵비|퀵\s*비용|운송/.test(name)){out.ship+=money[money.length-1];continue}
+    if(!name)continue;
+    let unit=0,price=0;
+    if(money.length>=2){unit=money[0];price=money[money.length-1]}
+    else if(kg&&/당|\/\s*kg|단가/.test(row)){unit=money[0]}
+    else price=money[0];
+    if(kg&&price&&!unit)unit=Math.round(price/kg);
+    out.items.push({fish:name,qty:q,kg,unit,price,work:findWork(name),vac:/진공/.test(name)});
+  }
+  if(pays.length)out.paid=pays.includes('외상')?false:true;
+  return out;
+}
+function parseMessage(text,lines){
+  const fishes=[...new Set([...Object.keys(settings.kg||{}),...FISH])].sort((a,b)=>b.length-a.length);
+  const re=new RegExp(fishes.map(reEsc).join('|'),'g');
+  const hits=[...text.matchAll(re)];
+  const items=hits.map((h,i)=>{
+    const seg=text.slice(h.index,i+1<hits.length?hits[i+1].index:text.length).split('\n').slice(0,2).join(' ');
+    const q=qtyIn(seg);let kg=kgIn(seg);
+    if(kg&&q>1&&/짜리/.test(seg))kg=Math.round(kg*q*100)/100;
+    const money=moneyAll(seg);
+    return {fish:h[0],qty:q||1,kg,unit:kg&&money.length&&/당|\/\s*kg/.test(seg)?money[0]:0,price:0,work:findWork(seg),vac:/진공/.test(seg)};
+  });
+  const nm=text.match(/(?:이름|성함|받는\s*분|받으시는\s*분|수령인|주문자|입금자)\s*[:：]?\s*([가-힣]{2,5})/);
+  const memo=lines.filter(l=>/(머리|뼈|서더리|얼음|아이스|비번|비밀번호|현관|문\s*앞|경비실|부재|요청)/.test(l)&&!re.test((re.lastIndex=0,l))).join(' / ');
+  return {name:nm?nm[1]:'',items,memo};
+}
+function parseLocal(text){
+  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const isLedger=/거래명세서|거래처/.test(text)||ledgerRows(lines).filter(r=>!SKIP.test(r)&&moneyAll(r).length&&(kgIn(r)||moneyAll(r).length>=2)).length>0;
+  const base={phone:(text.match(/01[016789][-.\s]?\d{3,4}[-.\s]?\d{4}/)||[''])[0].replace(/[.\s]/g,'-'),time:findTime(text),method:findMethod(text),addr:findAddr(lines)};
+  if(isLedger){const r=parseLedger(text,lines);return {...base,date:r.date||findDate(text),...r,kind:'ledger'}}
+  return {...base,date:findDate(text),...parseMessage(text,lines),kind:'msg'};
+}
+const mkItem=i=>{
+  const it={fish:String(i.fish||'').trim(),qty:Number(i.qty)>0?Math.round(Number(i.qty)):'',kg:kgv(i.kg)||'',unit:num(i.unit)||'',work:WORK.includes(i.work)?i.work:'원물',vac:!!i.vac,labor:'',vamt:'',vnote:'',price:''};
+  it.uMan=!!it.unit;const p=num(i.price);if(p){it.price=p;it.man=true;it._p=p}return it;
+};
+function fillFrom(r){
+  let note='';
+  if(r.name&&!$('fName').value)$('fName').value=r.name;
+  if(r.phone){$('fPhone').value=r.phone;$('fPhone').oninput()}
+  if(/^\d{4}-\d{2}-\d{2}$/.test(r.date||''))$('fDate').value=r.date;
+  if(r.time)$('fTime').value=r.time;
+  let m=METH.includes(r.method)?r.method:'';
+  if(num(r.ship)&&!m&&fM==='방문'){m='퀵';note=' · 운임이 있어 수령방법을 퀵으로 넣었어요'}
+  if(m)setM(m);
+  if(r.addr)$('fAddr').value=r.addr;
+  if(num(r.ship))$('fShip').value=num(r.ship);
+  if(r.memo)$('fMemo').value=[$('fMemo').value,r.memo].filter(Boolean).join('\n');
+  if(r.paid===true||r.paid===false){fPaid=r.paid;drawPay()}
+  const its=(r.items||[]).filter(i=>i&&i.fish).map(mkItem);
+  if(its.length){
+    fItems=its;fItems.forEach((it,i)=>{auto(i);if(it._p&&lineP(it)===it._p)it.man=false;delete it._p});drawItems();
+  }
+  calc();
+  return its.length+'개 품목'+note;
+}
+let pasting=false;
+async function runPaste(){
+  const t=$('pasteT').value.trim();if(!t||pasting)return;
+  pasting=true;const b=$('pasteGo');b.disabled=true;b.textContent='읽는 중…';
   try{
-    const r=await s.json(`수산물 가게 주문 메시지를 읽고 JSON 하나만 답하세요. 오늘은 ${today()} (${'일월화수목금토'[new Date().getDay()]}요일)입니다.
-형식: {"name":"","phone":"","date":"YYYY-MM-DD 또는 빈값","time":"","method":"방문|퀵|당일택배|일반택배 중 하나 또는 빈값","addr":"","memo":"","items":[{"fish":"어종","qty":숫자,"kg":무게숫자 또는 null,"work":"원물|필렛|회","vac":true 또는 false}]}
+    const L=parseLocal(t),s=window.__sample;
+    if(L.kind==='msg'&&s){
+      try{
+        const r=await s.json(`수산물 가게 주문 메시지를 읽고 JSON 하나만 답하세요. 오늘은 ${today()} (${'일월화수목금토'[new Date().getDay()]}요일)입니다.
+형식: {"name":"","phone":"","date":"YYYY-MM-DD 또는 빈값","time":"","method":"방문|퀵|당일택배|일반택배 중 하나 또는 빈값","addr":"","memo":"","items":[{"fish":"어종","qty":숫자,"kg":무게숫자 또는 null,"unit":kg당 가격 숫자 또는 null,"work":"원물|필렛|회","vac":true 또는 false}]}
 규칙: 무게(키로·kg)가 적혀 있으면 kg에 숫자로. 회·사시미·썰어=회, 필렛·오로시·포·손질만=필렛, 그 외/통째=원물. 진공·진공포장 요청이 있으면 그 품목 vac=true(전체에 대한 요청이면 모든 품목). 모르는 값은 빈 문자열. 지어내지 마세요.
 메시지:
 ${t}`,{modelTier:'quick'});
-    if(!r||typeof r!=='object')throw 0;
-    if(r.name)$('fName').value=r.name;if(r.phone){$('fPhone').value=r.phone;$('fPhone').oninput()}
-    if(/^\d{4}-\d{2}-\d{2}$/.test(r.date||''))$('fDate').value=r.date;if(r.time)$('fTime').value=r.time;
-    if(METH.includes(r.method))setM(r.method);if(r.addr)$('fAddr').value=r.addr;
-    if(r.memo)$('fMemo').value=[$('fMemo').value,r.memo].filter(Boolean).join('\n');
-    const its=(r.items||[]).filter(i=>i&&i.fish).map(i=>({fish:String(i.fish),qty:Math.max(1,Number(i.qty)||1),kg:kgv(i.kg)||'',unit:'',labor:'',vamt:'',vnote:'',work:WORK.includes(i.work)?i.work:'원물',vac:i.vac===true,price:''}));
-    if(its.length){fItems=its;fItems.forEach((_,i)=>auto(i));drawItems()}
-    toast('채웠어요 — 확인 후 저장하세요');
-  }catch(e){toast(e&&e.code==='rate_limited'?'잠시 후 다시 시도하세요':'읽지 못했어요 — 직접 입력해 주세요')}
-  finally{b.disabled=false;b.textContent='자동 입력'}
+        if(r&&typeof r==='object'){
+          const M={...L};for(const k of ['name','phone','date','time','method','addr','memo'])if(r[k])M[k]=r[k];
+          if(Array.isArray(r.items)&&r.items.length)M.items=r.items;
+          toast('채웠어요 ('+fillFrom(M)+') — 확인 후 저장하세요');return;
+        }
+      }catch(e){}
+    }
+    const n=fillFrom(L);
+    toast((L.kind==='ledger'?'거래장부 내용으로 ':'')+'채웠어요 ('+n+') — 확인 후 저장하세요');
+  }catch(e){toast('읽지 못했어요 — 직접 입력해 주세요')}
+  finally{pasting=false;b.disabled=false;b.textContent='자동 입력'}
+}
+$('pasteGo').onclick=runPaste;
+$('pasteT').addEventListener('paste',()=>setTimeout(runPaste,50));
+$('pasteClip').onclick=async()=>{
+  try{const t=await navigator.clipboard.readText();if(!t)throw 0;$('pasteT').value=t;runPaste()}
+  catch(e){$('pasteT').focus();toast('입력칸을 길게 눌러 붙여넣기 하세요')}
 };
 
 /* ---------- message copy ---------- */
 function msg(o){
-  const lines=o.items.map(i=>`- ${i.fish} ${i.qty}마리${kgv(i.kg)?' '+kgv(i.kg)+'kg':''} (${i.work}${i.vac?', 진공포장'+(i.vnote?' '+i.vnote:''):''})${num(i.price)?' '+won(i.price):''}${kgv(i.kg)&&num(i.unit)?`\n   kg당 ${num(i.unit).toLocaleString('ko-KR')}원${lab(i)?' + '+i.work+' 공임 '+won(lab(i)):''}${vacA(i)?' + 진공 '+won(vacA(i)):''}`:''}`);
+  const lines=o.items.map(i=>`- ${i.fish} ${qk(i,' ')} (${i.work}${i.vac?', 진공포장'+(i.vnote?' '+i.vnote:''):''})${num(i.price)?' '+won(i.price):''}${kgv(i.kg)&&num(i.unit)?`\n   kg당 ${num(i.unit).toLocaleString('ko-KR')}원${lab(i)?' + '+i.work+' 공임 '+won(lab(i)):''}${vacA(i)?' + 진공 '+won(vacA(i)):''}`:''}`);
   if(o.status==='out'||o.status==='done'){
     return `[샛별수산] ${o.name||''}님, 주문하신 상품이 출발했어요.\n${lines.join('\n')}\n${o.method}${o.tracking?'\n송장번호: '+o.tracking:''}\n받으시면 바로 냉장 보관 부탁드려요.\n\n${settings.foot}`;
   }
   return `[샛별수산] ${o.name||''}님, 주문 확인드립니다.\n${lines.join('\n')}\n\n수령: ${o.method} · ${dLabel(o.date)} ${o.time||''}${o.method!=='방문'&&o.addr?'\n주소: '+o.addr:''}${num(o.ship)?'\n배송비: '+won(o.ship):''}\n합계: ${won(tot(o))}${!o.paid&&settings.acc?'\n입금계좌: '+settings.acc:''}${o.memo?'\n요청사항: '+o.memo:''}\n\n${settings.foot}`;
 }
 let toBook=[];
-function openCopy(o){$('cT').textContent='문자 복사';$('markB').classList.add('hide');$('copyT').value=msg(o);$('copySheet').classList.remove('hide')}
+let smsTo='';
+const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function smsLink(){$('smsA').href=`sms:${smsTo}${isIOS?'&':'?'}body=${encodeURIComponent($('copyT').value)}`}
+$('copyT').addEventListener('input',()=>{if(smsTo)smsLink()});
+function openCopy(o){
+  $('cT').textContent='문자 보내기';$('markB').classList.add('hide');$('copyT').value=msg(o);
+  smsTo=(o.phone||'').replace(/[^\d+]/g,'');
+  $('smsBox').classList.toggle('hide',!smsTo);
+  if(smsTo){smsLink();$('smsN').textContent=`받는 사람: ${o.name||''} ${o.phone} · 문자 앱이 열리면 전송만 누르세요. 안 열리면 복사해서 보내주세요.`}
+  $('copySheet').classList.remove('hide');
+}
 $('ledB').onclick=()=>{
   toBook=orders.filter(o=>o.status==='done'&&!o.booked&&(mode==='open'||o.date===day)).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   const rows=[['날짜','거래처','품목','수량','무게(kg)','kg당단가','작업','공임','진공비','금액','입금'].join('\t')];
-  toBook.forEach(o=>{o.items.forEach(i=>rows.push([o.date,o.name||o.phone,i.fish,i.qty,kgv(i.kg)||'',num(i.unit)||'',i.work+(i.vac?'/진공'+(i.vnote?'('+i.vnote+')':''):''),lab(i)||'',vacA(i)||'',num(i.price),o.paid?'입금':'미입금'].join('\t')));
+  toBook.forEach(o=>{o.items.forEach(i=>rows.push([o.date,o.name||o.phone,i.fish,num(i.qty)||'',kgv(i.kg)||'',num(i.unit)||'',i.work+(i.vac?'/진공'+(i.vnote?'('+i.vnote+')':''):''),lab(i)||'',vacA(i)||'',num(i.price),o.paid?'입금':'미입금'].join('\t')));
     if(num(o.ship))rows.push([o.date,o.name||o.phone,'배송비('+o.method+')',1,'','','','','',num(o.ship),o.paid?'입금':'미입금'].join('\t'))});
-  $('cT').textContent=`장부용 내역 ${toBook.length}건`;$('copyT').value=rows.join('\n');$('markB').classList.remove('hide');$('copySheet').classList.remove('hide');
+  smsTo='';$('smsBox').classList.add('hide');$('cT').textContent=`장부용 내역 ${toBook.length}건`;$('copyT').value=rows.join('\n');$('markB').classList.remove('hide');$('copySheet').classList.remove('hide');
 };
 $('markB').onclick=async()=>{
   $('markB').disabled=true;
