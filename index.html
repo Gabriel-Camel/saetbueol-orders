@@ -116,7 +116,7 @@ main{max-width:1240px;margin:0 auto;padding:6px max(4vw,14px) 120px}
 .trk{display:flex;gap:6px}.trk input{flex:1;min-height:40px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:transparent;font-size:16px}
 .steps{display:flex;gap:4px}
 .steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--sea)}
-.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{flex:1}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts .btn{flex:1}.acts .back{flex:0 0 auto;padding:0 12px;color:var(--mute)}
 .stamp{position:absolute;right:14px;top:38px;border:3px solid var(--red);color:var(--red);font-weight:900;font-size:20px;padding:2px 10px;border-radius:8px;transform:rotate(-12deg);opacity:.9;pointer-events:none;animation:st .25s ease-out}
 @keyframes st{from{transform:rotate(-12deg) scale(1.8);opacity:0}}
 .empty{text-align:center;color:var(--mute);padding:48px 12px;background:var(--paper);border:1px dashed var(--line);border-radius:14px}
@@ -273,6 +273,16 @@ textarea.in{padding:10px 12px;min-height:84px;resize:vertical}
   </div>
 </div>
 
+<div class="sheet hide" id="cfSheet" role="dialog" aria-modal="true" aria-labelledby="cfT">
+  <div class="panel" style="width:min(440px,100%)">
+    <div class="fb" style="padding:22px 20px 8px">
+      <h2 id="cfT" style="margin:0;font-size:20px;line-height:1.35"></h2>
+      <p id="cfP" style="margin:0;color:var(--mute);font-size:15px"></p>
+      <div class="row"><button class="btn ghost" id="cfNo" style="flex:1">취소</button><button class="btn pri" id="cfYes" style="flex:1">확인</button></div>
+    </div>
+  </div>
+</div>
+
 <datalist id="fishes"></datalist>
 
 <script>
@@ -389,14 +399,36 @@ function card(o){
   ${o.memo?`<div class="memo">${esc(o.memo)}</div>`:''}
   ${ship&&(o.status==='ready'||o.status==='out'||o.tracking)?`<div class="trk"><input data-trk="${esc(o.id)}" value="${esc(o.tracking||'')}" placeholder="송장번호 입력"></div>`:''}
   <div class="sum"><span>${esc(o.channel||'')}</span><b>${won(tot(o))}</b><button class="pay ${o.paid?'on':''}" data-pay="${esc(o.id)}">${o.paid?'입금완료':'미입금'}</button></div>
-  <div class="acts">${nxt?`<button class="btn pri" data-next="${esc(o.id)}">${stName(nxt,o.method)} →</button>`:''}
+  <div class="acts">${idx>0&&o.status!=='cancel'?`<button class="btn ghost back" data-prev="${esc(o.id)}" aria-label="${stName(S[idx-1],o.method)} 단계로 되돌리기">← ${stName(S[idx-1],o.method)}</button>`:''}${nxt?`<button class="btn pri" data-next="${esc(o.id)}">${stName(nxt,o.method)} →</button>`:''}
    <button class="btn" data-copy="${esc(o.id)}">문자</button><button class="btn ghost" data-edit="${esc(o.id)}">수정</button></div>
  </article>`;
 }
 
+let cfRes=null;
+function ask(t,p,yes){
+  if(cfRes)cfRes(false);
+  $('cfT').textContent=t;$('cfP').textContent=p||'';$('cfYes').textContent=yes||'확인';
+  $('cfSheet').classList.remove('hide');setTimeout(()=>$('cfYes').focus(),30);
+  return new Promise(r=>{cfRes=v=>{cfRes=null;$('cfSheet').classList.add('hide');r(v)}});
+}
+$('cfYes').onclick=()=>cfRes&&cfRes(true);
+$('cfNo').onclick=()=>cfRes&&cfRes(false);
+$('cfSheet').addEventListener('click',e=>{if(e.target===$('cfSheet')&&cfRes)cfRes(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&cfRes)cfRes(false)});
 $('list').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;const g=k=>orders.find(o=>o.id===b.dataset[k]);
-  if(b.dataset.next){const o={...g('next')};const S=steps(o.method);o.status=S[S.indexOf(o.status)+1];o.log=[...(o.log||[]),{s:o.status,t:Date.now()}];await putOrder(o);toast(stName(o.status,o.method)+' 처리')}
+  if(b.dataset.next||b.dataset.prev){
+    const fwd=!!b.dataset.next,src=g(fwd?'next':'prev');if(!src)return;
+    const S=steps(src.method),i=S.indexOf(src.status),to=S[i+(fwd?1:-1)];if(!to)return;
+    const who=src.name||src.phone||'이 주문';
+    const ok=await ask(fwd?`${who} 주문을 '${stName(to,src.method)}'로 넘길까요?`:`${who} 주문을 '${stName(to,src.method)}'로 되돌릴까요?`,
+      fwd?`지금: ${stName(src.status,src.method)} → ${stName(to,src.method)}`:`'${stName(src.status,src.method)}' 처리를 취소해요.${src.booked&&src.status==='done'?' 장부 반영 표시는 그대로 남아요.':''}`,
+      fwd?stName(to,src.method):'되돌리기');
+    if(!ok)return;
+    const o={...src,status:to,log:[...(src.log||[]),{s:to,t:Date.now(),back:!fwd||undefined}]};
+    if(!fwd)o.log[o.log.length-1]={s:to,t:Date.now(),back:true};
+    await putOrder(o);toast(fwd?stName(to,src.method)+' 처리':stName(to,src.method)+'로 되돌렸어요');
+  }
   if(b.dataset.pay){const o={...g('pay')};o.paid=!o.paid;await putOrder(o)}
   if(b.dataset.edit)openForm(g('edit'));
   if(b.dataset.copy)openCopy(g('copy'));
