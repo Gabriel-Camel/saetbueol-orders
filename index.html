@@ -711,28 +711,56 @@ const fullDate=s=>{if(!s)return '';const d=parseD(s);return `${d.getFullYear()}�
 function stRows(o){
   const R=[];
   o.items.forEach(i=>{
-    const kg=kgv(i.kg),u=num(i.unit),L=lab(i),V=vacA(i),P=num(i.price);
-    const name=i.fish+(i.work!=='원물'?` (${i.work})`:'');
+    const kg=kgv(i.kg),u=num(i.unit),L=lab(i),V=vacA(i),P=num(i.price),qn=num(i.qty);
+    const name=i.fish+(i.work!=='원물'?` (${i.work})`:'')+(kg&&qn?` · ${qn}마리`:'');
+    const q=kg?kg+'kg':qn?qn+'마리':'-';
     const base=P-L-V;
     if(base>0){
       const exact=kg&&u&&base===Math.round(kg*u);
-      R.push({n:name,q:qk(i,' · ')||'-',u:exact?u.toLocaleString('ko-KR')+'원':'',a:base});
+      R.push({n:name,q,u:exact?won(u):'',a:base});
       if(L)R.push({n:`└ ${i.work} 공임`,q:'',u:'',a:L,sub:1});
       if(V)R.push({n:`└ 진공포장${i.vnote?' ('+i.vnote+')':''}`,q:'',u:'',a:V,sub:1});
-    }else R.push({n:name+(i.vac?' · 진공':''),q:qk(i,' · ')||'-',u:'',a:P});
+    }else R.push({n:name+(i.vac?' · 진공':''),q,u:'',a:P});
   });
   if(num(o.ship))R.push({n:`운임 (${o.method})`,q:'-',u:'',a:num(o.ship)});
   return R;
 }
+/* 명세서 이미지: 표 열 너비를 숫자 기준으로 고정하고, 품목명만 남는 폭에서 줄바꿈 */
 function drawStatement(o){
-  const b=bizInfo(),R=stRows(o),W=880,S=2,P=44,F='Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
-  const NAVY='#1f3a4d',INK='#1c2329',MUTE='#7d746a',LINE='#d9cfc1',RED='#c0392b';
-  const extra=[!o.paid&&settings.acc?1:0,o.method?1:0,o.memo?0:0].reduce((a,v)=>a+v,0);
-  const H=330+R.length*50+190+extra*30;
+  const b=bizInfo(),R=stRows(o),W=880,S=2,P=44,PAD=10,F='Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  const NAVY='#1f3a4d',INK='#1c2329',MUTE='#7d746a',LINE='#d9cfc1',VLINE='#e6ddcf',RED='#c0392b';
+  const m=document.createElement('canvas').getContext('2d');
+  const fnt=(s,w)=>`${w} ${s}px ${F}`;
+  const mw=(t,s,w)=>{m.font=fnt(s,w);return m.measureText(String(t)).width};
+  /* 숫자는 자릿수 폭을 고정해서(tabular) 세로로 맞게 */
+  const dw=(s,w)=>{m.font=fnt(s,w);return Math.max(...'0123456789'.split('').map(d=>m.measureText(d).width))};
+  const numW=(t,s,w)=>{m.font=fnt(s,w);const D=dw(s,w);let x=0;for(const ch of String(t))x+=/\d/.test(ch)?D:m.measureText(ch).width;return x};
+  /* 열 너비: 숫자 칸은 9,999,999원·내용 중 가장 긴 값이 한 줄에 들어가는 고정 폭, 품목이 나머지 */
+  const qW=Math.ceil(Math.max(numW('999.5kg',17,400),mw('수량',15,700),...R.map(r=>numW(r.q,17,400))))+PAD*2;
+  const uW=Math.ceil(Math.max(numW('9,999,999원',17,400),mw('단가(kg)',15,700),...R.map(r=>numW(r.u,17,400))))+PAD*2;
+  const aW=Math.ceil(Math.max(numW('9,999,999원',18,600),mw('금액',15,700),...R.map(r=>numW(won(r.a),18,600))))+PAD*2;
+  const X0=P,X4=W-P,X3=X4-aW,X2=X3-uW,X1=X2-qW,nameW=X1-X0-PAD*2;
+  /* 품목명 줄바꿈 */
+  const wrap=(t,max,s,w)=>{m.font=fnt(s,w);const out=[];let line='';
+    for(const tok of String(t).split(/(\s+)/)){
+      if(m.measureText(line+tok).width<=max){line+=tok;continue}
+      if(line.trim())out.push(line.trim());line='';
+      let piece=tok.trim();
+      while(piece&&m.measureText(piece).width>max){let k=piece.length;while(k>1&&m.measureText(piece.slice(0,k)).width>max)k--;out.push(piece.slice(0,k));piece=piece.slice(k)}
+      line=piece;
+    }
+    if(line.trim())out.push(line.trim());return out.length?out:['']};
+  R.forEach(r=>{r.lines=wrap(r.n,nameW-(r.sub?14:0),r.sub?15:18,r.sub?400:600);r.h=r.sub?40:Math.max(50,26+r.lines.length*25)});
+  const extra=(!o.paid&&settings.acc?1:0)+(o.method?1:0);
+  const H=330+R.reduce((a,r)=>a+r.h,0)+190+extra*30;
   const c=document.createElement('canvas');c.width=W*S;c.height=H*S;const x=c.getContext('2d');x.scale(S,S);
-  const T=(t,px,py,{s=16,w=400,col=INK,al='left',max=0}={})=>{x.font=`${w} ${s}px ${F}`;x.fillStyle=col;x.textAlign=al;x.textBaseline='alphabetic';
-    let tt=String(t);if(max&&x.measureText(tt).width>max){while(tt.length>1&&x.measureText(tt+'…').width>max)tt=tt.slice(0,-1);tt+='…'}x.fillText(tt,px,py)};
-  const line=(y,{w=1,col=LINE,dash=null}={})=>{x.beginPath();x.setLineDash(dash||[]);x.strokeStyle=col;x.lineWidth=w;x.moveTo(P,y);x.lineTo(W-P,y);x.stroke();x.setLineDash([])};
+  const T=(t,px,py,{s=16,w=400,col=INK,al='left',max=0}={})=>{x.font=fnt(s,w);x.fillStyle=col;x.textAlign=al;x.textBaseline='alphabetic';
+    let tt=String(t);if(max&&x.measureText(tt).width>max){while(tt.length>1&&x.measureText(tt+'…').width>max)tt=tt.slice(0,-1);tt+='…'}x.fillText(tt,px,py);x.textAlign='left'};
+  /* 오른쪽 정렬 + 자릿수 고정 폭으로 숫자 그리기 (줄바꿈·자르기 없음) */
+  const N=(t,right,py,{s=17,w=400,col=INK}={})=>{t=String(t);if(!t)return;x.font=fnt(s,w);x.fillStyle=col;x.textAlign='left';x.textBaseline='alphabetic';
+    const D=dw(s,w);let px=right;for(const ch of [...t].reverse()){const cw=/\d/.test(ch)?D:x.measureText(ch).width;px-=cw;x.fillText(ch,px+(/\d/.test(ch)?(D-x.measureText(ch).width)/2:0),py)}};
+  const hline=(y,{w=1,col=LINE,dash=null}={})=>{x.beginPath();x.setLineDash(dash||[]);x.strokeStyle=col;x.lineWidth=w;x.moveTo(P,y);x.lineTo(W-P,y);x.stroke();x.setLineDash([])};
+  const vline=(px,y1,y2)=>{x.beginPath();x.strokeStyle=VLINE;x.lineWidth=1;x.moveTo(px+.5,y1);x.lineTo(px+.5,y2);x.stroke()};
   x.fillStyle='#fffdf9';x.fillRect(0,0,W,H);
   x.fillStyle=NAVY;x.fillRect(0,0,W,8);
   let y=56;
@@ -741,22 +769,25 @@ function drawStatement(o){
   T([b.addr,b.tel].filter(Boolean).join(' · '),W/2,y,{s:14,col:MUTE,al:'center',max:W-2*P});y+=21;
   if(b.kind)T(b.kind,W/2,y,{s:14,col:MUTE,al:'center'}),y+=21;
   y+=26;T('거 래 명 세 서',W/2,y,{s:24,w:800,col:NAVY,al:'center'});y+=22;
-  line(y,{w:3,col:NAVY});y+=40;
+  hline(y,{w:3,col:NAVY});y+=40;
   T('거래처',P,y,{s:16,w:700,col:MUTE});T((o.name||o.phone||'')+' 귀하',P+62,y,{s:19,w:700,max:430});
   T('일자 '+fullDate(o.date),W-P,y,{s:16,col:INK,al:'right'});y+=26;
+  const tTop=y;
   x.fillStyle='#f3ece1';x.fillRect(P,y,W-2*P,40);
-  const cx={q:560,u:700,a:W-P-6};
-  T('품목',P+10,y+26,{s:15,w:700,col:MUTE});T('수량',cx.q,y+26,{s:15,w:700,col:MUTE,al:'right'});T('단가(kg)',cx.u,y+26,{s:15,w:700,col:MUTE,al:'right'});T('금액',cx.a,y+26,{s:15,w:700,col:MUTE,al:'right'});
-  y+=40;line(y,{w:1.5,col:'#b9ab97'});
+  T('품목',X0+PAD,y+26,{s:15,w:700,col:MUTE});T('수량',X2-PAD,y+26,{s:15,w:700,col:MUTE,al:'right'});
+  T('단가(kg)',X3-PAD,y+26,{s:15,w:700,col:MUTE,al:'right'});T('금액',X4-PAD,y+26,{s:15,w:700,col:MUTE,al:'right'});
+  y+=40;hline(y,{w:1.5,col:'#b9ab97'});
   R.forEach(r=>{
-    const h=r.sub?40:50;const by=y+(r.sub?26:32);
-    T(r.n,P+10+(r.sub?14:0),by,{s:r.sub?15:18,w:r.sub?400:600,col:r.sub?MUTE:INK,max:cx.q-P-150});
-    T(r.q,cx.q,by,{s:17});T(r.u,cx.u,by,{s:17,col:MUTE,al:'right'});T(won(r.a),cx.a,by,{s:r.sub?16:18,w:r.sub?400:600,al:'right',col:r.sub?MUTE:INK});
-    x.textAlign='left';y+=h;line(y,{dash:[4,4]});
+    const by=y+(r.sub?26:32);
+    r.lines.forEach((ln,k)=>T(ln,X0+PAD+(r.sub?14:0),by+k*25,{s:r.sub?15:18,w:r.sub?400:600,col:r.sub?MUTE:INK}));
+    N(r.q,X2-PAD,by,{s:17});N(r.u,X3-PAD,by,{s:17,col:MUTE});
+    N(won(r.a),X4-PAD,by,{s:r.sub?16:18,w:r.sub?400:600,col:r.sub?MUTE:INK});
+    y+=r.h;hline(y,{dash:[4,4]});
   });
-  y+=6;line(y,{w:3,col:NAVY});y+=46;
-  T('합계 금액',P,y,{s:20,w:700});T(won(tot(o)),W-P,y,{s:30,w:800,col:RED,al:'right'});y+=36;
-  line(y,{dash:[4,4]});y+=32;
+  [X1,X2,X3].forEach(px=>vline(px,tTop,y));
+  y+=6;hline(y,{w:3,col:NAVY});y+=46;
+  T('합계 금액',P,y,{s:20,w:700});N(won(tot(o)),W-P,y,{s:30,w:800,col:RED});y+=36;
+  hline(y,{dash:[4,4]});y+=32;
   T('결제',P,y,{s:16,w:700,col:MUTE});T(o.paid?'입금 완료':'입금 대기',P+62,y,{s:16,w:700,col:o.paid?NAVY:RED});y+=30;
   if(!o.paid&&settings.acc){T('입금 계좌',P,y,{s:16,w:700,col:MUTE});T(settings.acc,P+86,y,{s:16,max:W-2*P-90});y+=30}
   if(o.method){T('수령',P,y,{s:16,w:700,col:MUTE});T([o.method,dLabel(o.date),o.time].filter(Boolean).join(' · '),P+62,y,{s:16,max:W-2*P-70});y+=30}
