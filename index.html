@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>샛별수산 주문관리</title>
-<meta name="claude:search" content="수산물 가게용 주문·배송 관리 앱. 어종과 마리수, 원물·필렛·회 작업, 방문·퀵·택배 수령 방법을 입력해 주문을 접수하고, 작업완료·출고·배송완료 단계를 눌러 진행 상황을 관리한다. 주문 전표처럼 생긴 카드에 완료 도장이 찍히며, 거래장부 명세서나 손님 메시지를 붙여넣으면 주문서가 자동으로 채워지고, 오늘 작업할 어종 합계, 확인 문자 복사, kg당 시세 자동 계산과 공임·진공비 직접 입력, 택배 마감 알림, 장부용 내역 복사, 주문 경로·어종별 주간·월간 통계가 있다.">
+<meta name="claude:search" content="수산물 가게용 주문·배송 관리 앱. 어종과 마리수, 원물·필렛·회 작업, 방문·퀵·택배 수령 방법을 입력해 주문을 접수하고, 작업완료·출고·배송완료 단계를 눌러 진행 상황을 관리한다. 주문 전표처럼 생긴 카드에 완료 도장이 찍히며, 거래장부 명세서나 손님 메시지를 붙여넣으면 주문서가 자동으로 채워지고, 오늘 작업할 어종 합계, 확인 문자 복사와 거래명세서 이미지 보내기, kg당 시세 자동 계산과 공임·진공비 직접 입력, 택배 마감 알림, 장부용 내역 복사, 주문 경로·어종별 주간·월간 통계가 있다.">
 <link rel="artifact-thumbnail" href="thumb.png">
 <link rel="icon" type="image/png" href="fav.png">
 <link rel="apple-touch-icon" href="apple.png">
@@ -258,6 +258,10 @@ textarea.in{padding:10px 12px;min-height:84px;resize:vertical}
         <p class="sample-note" style="margin:0">금액 = 무게 × kg당 시세 + 직접 입력한 공임 + 진공비. 어종별 필렛·회·진공 칸을 비우면 위의 기본 단가를 써요.</p>
         <div id="sPrices" style="display:grid;gap:6px"></div>
         <div class="row"><input class="in" id="sNewFish" list="fishes" placeholder="어종 이름" style="flex:1"><button type="button" class="btn" id="sAddFish">단가 추가</button></div></div>
+      <div class="f"><span class="lab">거래명세서에 들어갈 가게 정보</span>
+        <div class="two"><div class="f"><label for="bName">상호</label><input class="in" id="bName"></div><div class="f"><label for="bNo">사업자등록번호</label><input class="in" id="bNo"></div></div>
+        <div class="f"><label for="bAddr">주소</label><input class="in" id="bAddr"></div>
+        <div class="two"><div class="f"><label for="bTel">연락처</label><input class="in" id="bTel" inputmode="tel"></div><div class="f"><label for="bKind">업태·종목</label><input class="in" id="bKind"></div></div></div>
       <button class="btn pri" id="saveS">저장</button>
     </div>
   </div>
@@ -266,10 +270,19 @@ textarea.in{padding:10px 12px;min-height:84px;resize:vertical}
 <div class="sheet hide" id="copySheet" role="dialog" aria-modal="true" aria-labelledby="cT">
   <div class="panel">
     <div class="ph"><h2 id="cT">문자 복사</h2><button class="btn ghost" id="closeC">닫기</button></div>
-    <div class="fb"><textarea class="in" id="copyT" style="min-height:260px"></textarea>
+    <div class="fb">
+      <div class="seg" id="cMode" role="group" aria-label="보내는 형식" style="justify-self:start"><button data-cm="text" aria-pressed="true">문자</button><button data-cm="img" aria-pressed="false">거래명세서</button></div>
+      <div id="cText" style="display:grid;gap:12px"><textarea class="in" id="copyT" style="min-height:260px"></textarea>
       <div class="hide" id="smsBox" style="display:grid;gap:6px"><a class="btn pri" id="smsA" href="#">문자 앱으로 보내기</a><span class="sample-note" id="smsN" style="margin:0"></span></div>
       <button class="btn" id="copyGo">복사하기</button>
       <button class="btn hide" id="markB">장부에 옮겼어요 (반영 완료 표시)</button></div>
+      <div id="cImg" class="hide" style="display:grid;gap:10px">
+        <img id="stImg" alt="거래명세서 미리보기" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff;-webkit-touch-callout:default">
+        <button class="btn pri hide" id="stShare">문자·카톡으로 보내기</button>
+        <button class="btn" id="stCopy">이미지 복사</button>
+        <span class="sample-note" id="stNote" style="margin:0"></span>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -400,7 +413,7 @@ function card(o){
   ${ship&&(o.status==='ready'||o.status==='out'||o.tracking)?`<div class="trk"><input data-trk="${esc(o.id)}" value="${esc(o.tracking||'')}" placeholder="송장번호 입력"></div>`:''}
   <div class="sum"><span>${esc(o.channel||'')}</span><b>${won(tot(o))}</b><button class="pay ${o.paid?'on':''}" data-pay="${esc(o.id)}">${o.paid?'입금완료':'미입금'}</button></div>
   <div class="acts">${idx>0&&o.status!=='cancel'?`<button class="btn ghost back" data-prev="${esc(o.id)}" aria-label="${stName(S[idx-1],o.method)} 단계로 되돌리기">← ${stName(S[idx-1],o.method)}</button>`:''}${nxt?`<button class="btn pri" data-next="${esc(o.id)}">${stName(nxt,o.method)} →</button>`:''}
-   <button class="btn" data-copy="${esc(o.id)}">문자</button><button class="btn ghost" data-edit="${esc(o.id)}">수정</button></div>
+   <button class="btn" data-copy="${esc(o.id)}">보내기</button><button class="btn ghost" data-edit="${esc(o.id)}">수정</button></div>
  </article>`;
 }
 
@@ -692,12 +705,90 @@ function msg(o){
   return `[샛별수산] ${o.name||''}님, 주문 확인드립니다.\n${lines.join('\n')}\n\n수령: ${o.method} · ${dLabel(o.date)} ${o.time||''}${o.method!=='방문'&&o.addr?'\n주소: '+o.addr:''}${num(o.ship)?'\n배송비: '+won(o.ship):''}\n합계: ${won(tot(o))}${!o.paid&&settings.acc?'\n입금계좌: '+settings.acc:''}${o.memo?'\n요청사항: '+o.memo:''}\n\n${settings.foot}`;
 }
 let toBook=[];
+/* ---------- 거래명세서 이미지 ---------- */
+const bizInfo=()=>{const B=settings.biz||{};return {name:B.name||'샛별수산',no:B.no??'108-98-98751',addr:B.addr??'서울 동작구 노들로 674 (노량진동) 노량진수산시장 1층 선어동 9·10·11번',tel:B.tel??'010-4472-0926',kind:B.kind??'업태 도·소매 · 종목 수산물'}};
+const fullDate=s=>{if(!s)return '';const d=parseD(s);return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`};
+function stRows(o){
+  const R=[];
+  o.items.forEach(i=>{
+    const kg=kgv(i.kg),u=num(i.unit),L=lab(i),V=vacA(i),P=num(i.price);
+    const name=i.fish+(i.work!=='원물'?` (${i.work})`:'');
+    const base=P-L-V;
+    if(base>0){
+      const exact=kg&&u&&base===Math.round(kg*u);
+      R.push({n:name,q:qk(i,' · ')||'-',u:exact?u.toLocaleString('ko-KR')+'원':'',a:base});
+      if(L)R.push({n:`└ ${i.work} 공임`,q:'',u:'',a:L,sub:1});
+      if(V)R.push({n:`└ 진공포장${i.vnote?' ('+i.vnote+')':''}`,q:'',u:'',a:V,sub:1});
+    }else R.push({n:name+(i.vac?' · 진공':''),q:qk(i,' · ')||'-',u:'',a:P});
+  });
+  if(num(o.ship))R.push({n:`운임 (${o.method})`,q:'-',u:'',a:num(o.ship)});
+  return R;
+}
+function drawStatement(o){
+  const b=bizInfo(),R=stRows(o),W=880,S=2,P=44,F='Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+  const NAVY='#1f3a4d',INK='#1c2329',MUTE='#7d746a',LINE='#d9cfc1',RED='#c0392b';
+  const extra=[!o.paid&&settings.acc?1:0,o.method?1:0,o.memo?0:0].reduce((a,v)=>a+v,0);
+  const H=330+R.length*50+190+extra*30;
+  const c=document.createElement('canvas');c.width=W*S;c.height=H*S;const x=c.getContext('2d');x.scale(S,S);
+  const T=(t,px,py,{s=16,w=400,col=INK,al='left',max=0}={})=>{x.font=`${w} ${s}px ${F}`;x.fillStyle=col;x.textAlign=al;x.textBaseline='alphabetic';
+    let tt=String(t);if(max&&x.measureText(tt).width>max){while(tt.length>1&&x.measureText(tt+'…').width>max)tt=tt.slice(0,-1);tt+='…'}x.fillText(tt,px,py)};
+  const line=(y,{w=1,col=LINE,dash=null}={})=>{x.beginPath();x.setLineDash(dash||[]);x.strokeStyle=col;x.lineWidth=w;x.moveTo(P,y);x.lineTo(W-P,y);x.stroke();x.setLineDash([])};
+  x.fillStyle='#fffdf9';x.fillRect(0,0,W,H);
+  x.fillStyle=NAVY;x.fillRect(0,0,W,8);
+  let y=56;
+  T(b.name,W/2,y,{s:26,w:800,col:NAVY,al:'center'});y+=28;
+  if(b.no)T('사업자등록번호 '+b.no,W/2,y,{s:14,col:MUTE,al:'center'}),y+=21;
+  T([b.addr,b.tel].filter(Boolean).join(' · '),W/2,y,{s:14,col:MUTE,al:'center',max:W-2*P});y+=21;
+  if(b.kind)T(b.kind,W/2,y,{s:14,col:MUTE,al:'center'}),y+=21;
+  y+=26;T('거 래 명 세 서',W/2,y,{s:24,w:800,col:NAVY,al:'center'});y+=22;
+  line(y,{w:3,col:NAVY});y+=40;
+  T('거래처',P,y,{s:16,w:700,col:MUTE});T((o.name||o.phone||'')+' 귀하',P+62,y,{s:19,w:700,max:430});
+  T('일자 '+fullDate(o.date),W-P,y,{s:16,col:INK,al:'right'});y+=26;
+  x.fillStyle='#f3ece1';x.fillRect(P,y,W-2*P,40);
+  const cx={q:560,u:700,a:W-P-6};
+  T('품목',P+10,y+26,{s:15,w:700,col:MUTE});T('수량',cx.q,y+26,{s:15,w:700,col:MUTE,al:'right'});T('단가(kg)',cx.u,y+26,{s:15,w:700,col:MUTE,al:'right'});T('금액',cx.a,y+26,{s:15,w:700,col:MUTE,al:'right'});
+  y+=40;line(y,{w:1.5,col:'#b9ab97'});
+  R.forEach(r=>{
+    const h=r.sub?40:50;const by=y+(r.sub?26:32);
+    T(r.n,P+10+(r.sub?14:0),by,{s:r.sub?15:18,w:r.sub?400:600,col:r.sub?MUTE:INK,max:cx.q-P-150});
+    T(r.q,cx.q,by,{s:17});T(r.u,cx.u,by,{s:17,col:MUTE,al:'right'});T(won(r.a),cx.a,by,{s:r.sub?16:18,w:r.sub?400:600,al:'right',col:r.sub?MUTE:INK});
+    x.textAlign='left';y+=h;line(y,{dash:[4,4]});
+  });
+  y+=6;line(y,{w:3,col:NAVY});y+=46;
+  T('합계 금액',P,y,{s:20,w:700});T(won(tot(o)),W-P,y,{s:30,w:800,col:RED,al:'right'});y+=36;
+  line(y,{dash:[4,4]});y+=32;
+  T('결제',P,y,{s:16,w:700,col:MUTE});T(o.paid?'입금 완료':'입금 대기',P+62,y,{s:16,w:700,col:o.paid?NAVY:RED});y+=30;
+  if(!o.paid&&settings.acc){T('입금 계좌',P,y,{s:16,w:700,col:MUTE});T(settings.acc,P+86,y,{s:16,max:W-2*P-90});y+=30}
+  if(o.method){T('수령',P,y,{s:16,w:700,col:MUTE});T([o.method,dLabel(o.date),o.time].filter(Boolean).join(' · '),P+62,y,{s:16,max:W-2*P-70});y+=30}
+  y+=14;const lc=b.name.charCodeAt(b.name.length-1),jo=lc>=0xAC00&&lc<=0xD7A3&&(lc-0xAC00)%28===0?'를':'을';T(`${b.name}${jo} 이용해 주셔서 감사합니다.`,W/2,y,{s:14,col:MUTE,al:'center'});
+  return c;
+}
+let cOrder=null,stBlob=null,stURL='';
+async function makeSt(){
+  if(!cOrder)return;
+  $('stNote').textContent='명세서 만드는 중…';
+  try{await Promise.race([document.fonts.load(`700 20px Pretendard`),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+  const c=drawStatement(cOrder);
+  stBlob=await new Promise(r=>c.toBlob(r,'image/png'));
+  if(stURL)URL.revokeObjectURL(stURL);stURL=URL.createObjectURL(stBlob);$('stImg').src=stURL;
+  const f=stFile();let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){}
+  $('stShare').classList.toggle('hide',!can);
+  $('stNote').textContent=can?`보내기를 누르고 메시지나 카카오톡을 고르세요.${cOrder.phone?' 받는 사람: '+(cOrder.name||'')+' '+cOrder.phone:''}`
+    :'이 화면에서는 바로 공유가 막혀 있어요. 위 이미지를 길게 눌러 저장하거나 복사해서 문자·카톡에 붙여넣으세요. 홈 화면에 설치한 앱에서는 보내기 버튼이 나와요.';
+}
+const stFile=()=>new File([stBlob],`거래명세서_${(cOrder.name||'고객').replace(/[^\w가-힣]/g,'')}_${cOrder.date||today()}.png`,{type:'image/png'});
+$('stShare').onclick=async()=>{try{await navigator.share({files:[stFile()],title:'거래명세서'})}catch(e){if(e&&e.name!=='AbortError')toast('공유가 안 돼요 — 이미지를 길게 눌러 저장하세요')}};
+$('stCopy').onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':stBlob})]);toast('복사했어요 — 문자·카톡에 붙여넣으세요')}catch(e){toast('복사가 막혀 있어요 — 이미지를 길게 눌러 복사하세요')}};
+function setCM(m){$('cMode').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cm===m));$('cText').classList.toggle('hide',m!=='text');$('cImg').classList.toggle('hide',m!=='img');if(m==='img')makeSt()}
+$('cMode').addEventListener('click',e=>{const b=e.target.closest('[data-cm]');if(b)setCM(b.dataset.cm)});
+
 let smsTo='';
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function smsLink(){$('smsA').href=`sms:${smsTo}${isIOS?'&':'?'}body=${encodeURIComponent($('copyT').value)}`}
 $('copyT').addEventListener('input',()=>{if(smsTo)smsLink()});
 function openCopy(o){
-  $('cT').textContent='문자 보내기';$('markB').classList.add('hide');$('copyT').value=msg(o);
+  cOrder=o;$('cMode').classList.remove('hide');setCM('text');
+  $('cT').textContent='고객에게 보내기';$('markB').classList.add('hide');$('copyT').value=msg(o);
   smsTo=(o.phone||'').replace(/[^\d+]/g,'');
   $('smsBox').classList.toggle('hide',!smsTo);
   if(smsTo){smsLink();$('smsN').textContent=`받는 사람: ${o.name||''} ${o.phone} · 문자 앱이 열리면 전송만 누르세요. 안 열리면 복사해서 보내주세요.`}
@@ -708,6 +799,7 @@ $('ledB').onclick=()=>{
   const rows=[['날짜','거래처','품목','수량','무게(kg)','kg당단가','작업','공임','진공비','금액','입금'].join('\t')];
   toBook.forEach(o=>{o.items.forEach(i=>rows.push([o.date,o.name||o.phone,i.fish,num(i.qty)||'',kgv(i.kg)||'',num(i.unit)||'',i.work+(i.vac?'/진공'+(i.vnote?'('+i.vnote+')':''):''),lab(i)||'',vacA(i)||'',num(i.price),o.paid?'입금':'미입금'].join('\t')));
     if(num(o.ship))rows.push([o.date,o.name||o.phone,'배송비('+o.method+')',1,'','','','','',num(o.ship),o.paid?'입금':'미입금'].join('\t'))});
+  cOrder=null;$('cMode').classList.add('hide');setCM('text');
   smsTo='';$('smsBox').classList.add('hide');$('cT').textContent=`장부용 내역 ${toBook.length}건`;$('copyT').value=rows.join('\n');$('markB').classList.remove('hide');$('copySheet').classList.remove('hide');
 };
 $('markB').onclick=async()=>{
@@ -783,12 +875,14 @@ $('sPrices').addEventListener('click',e=>{const b=e.target.closest('[data-px]');
 $('sAddFish').onclick=()=>{const f=$('sNewFish').value.trim();if(f&&!(f in sP)){sP[f]={p:0};drawSP()}$('sNewFish').value=''};
 $('setBtn').onclick=()=>{
   $('sAcc').value=settings.acc||'';$('sFoot').value=settings.foot||'';
+  {const b=bizInfo();$('bName').value=b.name;$('bNo').value=b.no;$('bAddr').value=b.addr;$('bTel').value=b.tel;$('bKind').value=b.kind}
   $('sCut1').value=(settings.cut||{})['당일택배']||'';$('sCut2').value=(settings.cut||{})['일반택배']||'';
   $('sFee1').value=fmtN((settings.feeKg||{})['필렛']);$('sFee2').value=fmtN((settings.feeKg||{})['회']);$('sFee3').value=fmtN(baseVac());
   sP=JSON.parse(JSON.stringify(settings.kg||{}));drawSP();$('setSheet').classList.remove('hide');
 };
 $('closeS').onclick=()=>$('setSheet').classList.add('hide');
 $('saveS').onclick=async()=>{settings={...settings,acc:$('sAcc').value.trim(),foot:$('sFoot').value.trim(),
+  biz:{name:$('bName').value.trim()||'샛별수산',no:$('bNo').value.trim(),addr:$('bAddr').value.trim(),tel:$('bTel').value.trim(),kind:$('bKind').value.trim()},
   cut:{'당일택배':$('sCut1').value,'일반택배':$('sCut2').value},feeKg:{'필렛':num($('sFee1').value),'회':num($('sFee2').value),'진공':num($('sFee3').value)},kg:JSON.parse(JSON.stringify(sP))};render();try{await putSettings();toast('저장했어요')}catch(e){toast('저장 실패')}$('setSheet').classList.add('hide')};
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)s.classList.add('hide')}));
 try{if('serviceWorker' in navigator&&window.top===window&&location.protocol==='https:')navigator.serviceWorker.register('service-worker.js').catch(()=>{})}catch(e){}
